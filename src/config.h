@@ -99,6 +99,9 @@ struct AppConfig {
   bool qlAutoCut = true;
   int qlFeedMarginDots = 35;
   int qlRightMarginDots = 0;    // 0 = auto-center; >0 = distance from the head's right edge
+  // Seconds between keep-alive commands while idle (0 = off). Stops QL
+  // printers from powering themselves off between jobs -- see print_queue.cpp.
+  int qlKeepAliveSec = 120;
   // printerProtocol=="seiko": Seiko SLP-series thermal raster knobs, same
   // deal as the ql* knobs above -- the frontend builds the whole raster byte
   // stream client-side (frontend/src/zpl-image.ts's

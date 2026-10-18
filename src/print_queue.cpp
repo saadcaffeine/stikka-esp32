@@ -1,7 +1,10 @@
 #include "print_queue.h"
 
+#include <cstring>
+#include <new>
 #include <utility>
 
+#include "config.h"
 #include "logging.h"
 #include "mqtt_bridge.h"
 #include "targets/target.h"
@@ -14,6 +17,7 @@ struct PrintJob {
   std::unique_ptr<uint8_t[]> data;
   size_t len = 0;
   unsigned long queuedMs = 0;
+  bool silent = false;  // keep-alive: no MQTT messages, not shown as "printing"
 };
 
 // Jobs live in PSRAM-backed heap (decoded bytes, typically 20-80 KB each), so a
@@ -32,6 +36,47 @@ bool running = false;
 PrintJob current;
 unsigned long startedMs = 0;
 String lastError;
+unsigned long lastActivityMs = 0;  // end of the last job or keep-alive
+
+// Keep-alive (Brother QL over USB only): some printers power themselves off
+// after a period with no activity. While idle, every cfg.qlKeepAliveSec this
+// sends the printer the invalidate (zero bytes) + ESC @ initialise preamble
+// every QL job starts with -- it clears the input buffer and prints/feeds
+// nothing -- so models whose idle timer watches USB traffic stay on. It runs
+// through the normal non-blocking send path, so a real job arriving at the
+// same moment just waits a few milliseconds behind it.
+bool keepAliveDue(unsigned long now) {
+  if (cfg.qlKeepAliveSec <= 0) return false;
+  if (cfg.printerProtocol != "ql" || cfg.printerMethod != "usb_host") return false;
+  if (!usbHostTargetReady()) return false;  // printer off/unplugged: nothing to keep awake
+  return now - lastActivityMs >= (unsigned long)cfg.qlKeepAliveSec * 1000UL;
+}
+
+bool startKeepAlive() {
+  const size_t zeros = cfg.qlInvalidateBytes > 0 ? (size_t)cfg.qlInvalidateBytes : 200;
+  const size_t len = zeros + 2;
+  std::unique_ptr<uint8_t[]> buf(new (std::nothrow) uint8_t[len]);
+  if (!buf) return false;
+  memset(buf.get(), 0, zeros);
+  buf[zeros] = 0x1B;  // ESC @ -- initialise
+  buf[zeros + 1] = 0x40;
+  current = PrintJob();
+  current.id = "keep-alive";
+  current.tag = "keepalive";
+  current.data = std::move(buf);
+  current.len = len;
+  current.silent = true;
+  String err;
+  if (!targetSendBegin(current.data.get(), current.len, err)) {
+    dbgPrintln("[keepalive] not sent: " + err, LogLevel::LOG_WARN);
+    current.data.reset();
+    lastActivityMs = millis();  // don't retry every loop
+    return false;
+  }
+  running = true;
+  startedMs = millis();
+  return true;
+}
 
 PrintJob popFront() {
   PrintJob j = std::move(queue[head]);
@@ -42,7 +87,14 @@ PrintJob popFront() {
 
 void finishCurrent(bool ok, const String& err) {
   running = false;
-  const unsigned long ms = millis() - startedMs;
+  lastActivityMs = millis();
+  const unsigned long ms = lastActivityMs - startedMs;
+  if (current.silent) {
+    if (ok) dbgPrintln("[keepalive] sent", LogLevel::LOG_DEBUG);
+    else dbgPrintln("[keepalive] failed: " + err, LogLevel::LOG_WARN);
+    current.data.reset();
+    return;
+  }
   if (ok) {
     dbgPrintln("[" + current.tag + "] job " + current.id + " done in " + String(ms) + " ms", LogLevel::LOG_INFO);
     publishJobStatus(current.id.c_str(), "done", "sent to printer");
@@ -125,10 +177,12 @@ void printQueueLoop() {
     }
     running = true;
   }
+
+  if (!running && count == 0 && keepAliveDue(millis())) startKeepAlive();
 }
 
 bool printQueueBusy() {
-  return running || count > 0;
+  return (running && !current.silent) || count > 0;
 }
 
 size_t printQueueWaiting() {
@@ -136,7 +190,7 @@ size_t printQueueWaiting() {
 }
 
 int printQueueProgressPct() {
-  if (!running) return -1;
+  if (!running || current.silent) return -1;
   size_t sent = 0, total = 0;
   targetSendProgress(sent, total);
   if (total == 0) return 0;

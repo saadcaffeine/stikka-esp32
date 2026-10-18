@@ -530,6 +530,8 @@ static String renderConfigPage() {
     html += fieldHtml("Feed margin (dots)", "qlFeedMarginDots", String(cfg.qlFeedMarginDots), "text", "inputmode='numeric'");
     html += fieldHtml("Right margin (dots, 0 = auto-center)", "qlRightMarginDots", String(cfg.qlRightMarginDots), "text", "inputmode='numeric'");
     html += "</div><small>Image jobs are resized to the label size above at 300dpi, thresholded to black/white and centered. No per-media offset table, dithering, two-color or status read-back. See stikka-esp32/README.md.</small>";
+    html += fieldHtml("Keep-alive every (seconds, 0 = off)", "qlKeepAliveSec", String(cfg.qlKeepAliveSec), "text", "inputmode='numeric'");
+    html += "<small>Stops the printer switching itself off when idle: sends a harmless reset command (nothing prints) this often while no job is running. Default 120.</small>";
     html += "</section>";
   }
 
@@ -872,6 +874,7 @@ static void handleSave() {
     if (cfg.qlFeedMarginDots < 0) cfg.qlFeedMarginDots = 35;
     cfg.qlRightMarginDots = web.arg("qlRightMarginDots").toInt();
     if (cfg.qlRightMarginDots < 0) cfg.qlRightMarginDots = 0;
+    cfg.qlKeepAliveSec = constrain((int)web.arg("qlKeepAliveSec").toInt(), 0, 3600);
   }
 
   if (cfg.printerProtocol == "seiko") {

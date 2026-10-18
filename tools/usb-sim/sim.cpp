@@ -114,6 +114,35 @@ int main() {
   runUntilIdle(10000);
   CHECK(finalStatus("w2") == "done"); CHECK(fake.notFinished == 0); CHECK(!ESP.restarted);
 
+  printf("11) keep-alive: QL idle for 10 min -> silent 202-byte reset every 2 min, jobs unaffected\n");
+  reset(); cfg.printerProtocol = "ql"; cfg.qlKeepAliveSec = 120; cfg.qlInvalidateBytes = 200;
+  {
+    const size_t pubsBefore = jobPubs.size() + statusPubs.size();
+    bool everBusy = false; int sends = 0; size_t lastBytes = 0;
+    for (unsigned long t = 0; t < 600000; t += 5) {
+      printQueueLoop(); fakeNow += 5;
+      if (printQueueBusy()) everBusy = true;
+      if (fake.bytesAccepted != lastBytes) { if (fake.bytesAccepted - lastBytes == 202) sends++; lastBytes = fake.bytesAccepted; }
+    }
+    printf("     %d keep-alives in 10 min, %zu bytes\n", sends, fake.bytesAccepted);
+    CHECK(sends >= 4 && sends <= 6); CHECK(fake.bytesAccepted == (size_t)sends * 202);
+    CHECK(jobPubs.size() + statusPubs.size() == pubsBefore); CHECK(!everBusy);
+    // a real job right after an idle stretch still prints in full
+    fake.bytesAccepted = 0; enqueue("ka-job", 3000); runUntilIdle(5000);
+    CHECK(finalStatus("ka-job") == "done"); CHECK(fake.bytesAccepted >= 3000);
+    // printer unplugged -> keep-alive stops trying
+    fake.unplugNow = true; for (int i = 0; i < 4; i++) { printQueueLoop(); fakeNow += 5; }
+    const int submitsBefore = fake.submits;
+    for (unsigned long t = 0; t < 300000; t += 5) { printQueueLoop(); fakeNow += 5; }
+    CHECK(fake.submits == submitsBefore);
+    // keep-alive off
+    cfg.qlKeepAliveSec = 0; enqueue("ka-replug", 100); runUntilIdle(5000);   // re-claims the printer
+    const int s2 = fake.submits;
+    for (unsigned long t = 0; t < 300000; t += 5) { printQueueLoop(); fakeNow += 5; }
+    CHECK(fake.submits == s2);
+    cfg.printerProtocol = "";
+  }
+
   printf("10) stack stays wedged -> after the replacement budget, reboot is requested\n");
   reset(); fake.mode = FakeUsb::STALL; fake.flushReports = false;
   for (int i = 0; i < 6 && !ESP.restarted; i++) { std::string id = "z" + std::to_string(i); enqueue(id.c_str(), 2000); runUntilIdle(60000); printQueueLoop(); }

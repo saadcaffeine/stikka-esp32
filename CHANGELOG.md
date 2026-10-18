@@ -19,6 +19,7 @@ Changes relative to upstream [stikka-factory/stikka-esp32](https://github.com/st
 - Logs page keeps at most 300 lines in the browser and shows Live / Paused / Offline.
 
 ### Added
+- **Printer keep-alive (Brother QL over USB):** while idle, the bridge sends the printer a harmless "clear buffer + initialise" command (the zero-byte invalidate + `ESC @` preamble every QL job starts with; nothing prints or feeds) every **Keep-alive** seconds, to stop printers that power themselves off after inactivity. Default 120 s, `0` = off, set on the Config page under "Brother QL raster". Silent: no MQTT messages and no "printing" status; skipped while the printer is unplugged or switched off. Whether a given QL model's idle timer counts this as activity is not documented by Brother, so it is opt-out and easy to disable.
 - **Print queue** (`print_queue.cpp`): up to 4 jobs (MQTT and the web test print), sent in order. A job that fails is reported and the next one starts. Jobs that waited more than 2 minutes are dropped. New per-job statuses on the status topic: `queued`, `printing`, then `done` / `failed` with a reason.
 - **Timeouts per job:** 3 s per USB transfer, failure after 10 s with no bytes accepted ("printer stopped accepting data (check labels, cover and power)"), 90 s hard cap. USB error statuses are retried with a short backoff (250/500/750 ms) before the job fails.
 - Non-blocking target API (`targetSendBegin()` / `targetSendPoll()` in `targets/target.h`). USB host is truly incremental; network/serial keep their existing time-bounded send.

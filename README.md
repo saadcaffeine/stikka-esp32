@@ -40,6 +40,7 @@ See [CHANGELOG.md](CHANGELOG.md) for details.
 - **Fixed:** Save and "Save and continue" silently did nothing as soon as one Wi-Fi network was saved, so printer and label settings could not be saved. Cause: the Forget button was a nested form, which HTML forbids.
 - **Redesigned web UI:** mobile-first, colour-coded, live status pills, button states, in-page save/test/scan/connect.
 - **Failed prints time out gracefully:** jobs are queued and sent without blocking MQTT or the web UI. A printer that stops taking data fails that job after about 10 s, and the next job still prints; the old "`0x10c` until reboot" state is fixed.
+- **Keep-alive for Brother QL:** stops the printer switching itself off when idle by sending a harmless no-print command every 2 minutes (configurable, 0 = off).
 - **New:** `/status.json` endpoint and printer-ready detection for USB printers.
 - **Fixed:** Wi-Fi names containing an apostrophe broke the page markup.
 
@@ -65,6 +66,7 @@ Settings live in the board's flash (NVS) and survive reflashing.
 - **"Printer stopped accepting data":** the printer took no data for 10 s (out of labels, cover open, wrong roll, or a QL-500 sent the newer command set). The job is failed and the next one in the queue starts; fix the printer and print again.
 - **"Printer busy: 4 jobs already waiting":** the queue is full, usually because the printer is stuck. Each stuck job gives up after about 12 s.
 - **Bridge rebooted after a failed print:** the USB stack got stuck beyond recovery, so the bridge failed the queued jobs and restarted itself. Settings are kept.
+- **Printer still switches itself off:** the keep-alive (Config, "Brother QL raster") may not count as activity on every model. Try a shorter interval; if it still turns off, set it to 0 and power the printer some other way (e.g. a smart plug, if it switches on when power is applied).
 - **No "Printer ready" pill:** the printer isn't enumerated. Check the cable, that the printer is on, and that the board's native USB port is used (not COM).
 
 ## More detail
