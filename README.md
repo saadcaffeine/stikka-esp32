@@ -6,6 +6,7 @@ Firmware with WebUI used on ESP32-S3 N16R8 module to connect to a stikka-server
 ## Supported boards
 
 * ESP32-S3 DevkitC-1 N16R8 (https://www.aliexpress.com/item/1005012092039320.html)
+* ESP32-S3 DevkitC-1 N4R2
 
 ## Supported printers
 
