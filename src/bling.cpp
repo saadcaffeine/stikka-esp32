@@ -18,7 +18,7 @@
 // size 2 (12x16), which are the only built-in scales.
 #include "glcdfont.c"
 
-static const int kPixelCount = BLING_NEOPIXEL_COUNT > 10 ? 10 : BLING_NEOPIXEL_COUNT;
+static const int kPixelCount = BLING_NEOPIXEL_COUNT;
 static const int kDisplaySize = 240;
 static const int kRowHeight = 13;     // 7px glyph at 1.5x = ~11px, plus a 2px gap
 static const int kGlyphAdvance = 9;   // 6px cell at 1.5x
@@ -31,8 +31,9 @@ static Adafruit_GC9A01A tft(BLING_TFT_CS, BLING_TFT_DC, BLING_TFT_RST);
 static GFXcanvas16* canvas = nullptr;  // off-screen buffer -> flicker-free redraws (~112KB, lands in PSRAM)
 
 static bool displayReady = false;
-static uint16_t rainbowHue16 = 0;
-static unsigned long lastRainbowMs = 0;
+static uint8_t sparkLevel[kPixelCount];  // 0 = dark, 255 = just lit; fades each frame
+static uint16_t sparkHue[kPixelCount];
+static unsigned long lastSparkleMs = 0;
 static unsigned long lastDisplayMs = 0;
 static uint32_t lastDisplayedSeq = 0xFFFFFFFF;
 
@@ -135,14 +136,30 @@ static void renderLog() {
   tft.drawRGBBitmap(0, 0, canvas->getBuffer(), kDisplaySize, kDisplaySize);
 }
 
-static void updateRainbow() {
+// Sparkle: every 20ms each pixel fades a little, and a few random dark pixels
+// light up at full level with a random hue. Most pixels are dark at any moment,
+// so the strip draws far less current than a full rainbow would.
+static void updateSparkle() {
   const unsigned long now = millis();
-  if (now - lastRainbowMs < 20) return;
-  lastRainbowMs = now;
-  rainbowHue16 += 256;  // full cycle in ~5s
+  if (now - lastSparkleMs < 20) return;
+  lastSparkleMs = now;
+
   for (int i = 0; i < kPixelCount; i++) {
-    const uint16_t hue = rainbowHue16 + (uint32_t)i * 65536UL / kPixelCount;
-    strip.setPixelColor(i, strip.gamma32(strip.ColorHSV(hue)));
+    sparkLevel[i] = sparkLevel[i] > 12 ? sparkLevel[i] - 12 : 0;  // ~0.4s fade-out
+  }
+  // About one new spark per 10 pixels per second.
+  const int tries = kPixelCount / 5 + 1;
+  for (int t = 0; t < tries; t++) {
+    if (random(100) >= 10) continue;
+    const int i = random(kPixelCount);
+    if (sparkLevel[i] > 0) continue;
+    sparkLevel[i] = 255;
+    sparkHue[i] = (uint16_t)random(65536);
+  }
+
+  for (int i = 0; i < kPixelCount; i++) {
+    // Low saturation so sparks read as tinted white glints rather than solid colors.
+    strip.setPixelColor(i, strip.gamma32(strip.ColorHSV(sparkHue[i], 120, sparkLevel[i])));
   }
   strip.show();
 }
@@ -168,7 +185,7 @@ void blingSetup() {
 }
 
 void blingLoop() {
-  updateRainbow();
+  updateSparkle();
 
   if (!displayReady) return;
   const unsigned long now = millis();
