@@ -142,8 +142,8 @@ static String printerTypeFieldHtml() {
 // handleWizardSave()/handleSave()/handleWifiScanConnect() above). Each row's
 // own "Connect" POSTs just the ssid to /wifi-scan/connect-saved, which looks
 // the password up server-side, so a saved password never has to appear in
-// the page again. "Forget" is a plain form POST + redirect, not fetch()+JS,
-// since it's rare enough not to need live feedback.
+// the page again. "Forget" POSTs just the ssid to /wifi-forget via fetch()
+// and reloads the page.
 static String savedWifiNetworksHtml() {
   if (cfg.savedWifiNetworkCount <= 0) return String();
   String html;
@@ -157,7 +157,11 @@ static String savedWifiNetworksHtml() {
     // Not a nested <form>: that is invalid HTML, and the parser drops the inner
     // <form> tag but honours its </form>, which silently closed the enclosing
     // settings form and left Save / "Save and continue" outside any form.
-    html += "<button type='submit' formmethod='post' formaction='/wifi-forget' formnovalidate name='ssid' value='" + escaped + "' style='width:auto;margin-top:0;padding:.25rem .6rem;'>Forget</button>";
+    // Not a submit button either: this list comes before the form's Save
+    // button, so pressing Enter in any text field would submit through the
+    // first Forget and drop a saved network. A script-driven type='button'
+    // (see wifiScanScriptTag()) POSTs the ssid and reloads instead.
+    html += "<button type='button' class='savedWifiForgetBtn' data-ssid='" + escaped + "' style='width:auto;margin-top:0;padding:.25rem .6rem;'>Forget</button>";
     html += "</div>";
   }
   html += "</div>";
@@ -264,6 +268,14 @@ static String wifiScanScriptTag() {
   html += "fetch('/wifi-scan/connect-saved',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'ssid='+encodeURIComponent(ssid)})";
   html += ".then(function(){clearInterval(connectTimer);connectTimer=setInterval(function(){pollConnect(ssid);},1000);pollConnect(ssid);})";
   html += ".catch(function(){b.disabled=false;connectStatus.textContent='Connect request failed.';});";
+  html += "});";
+  html += "});";
+  html += "document.querySelectorAll('.savedWifiForgetBtn').forEach(function(b){";
+  html += "b.addEventListener('click',function(){";
+  html += "b.disabled=true;";
+  html += "fetch('/wifi-forget',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'ssid='+encodeURIComponent(b.getAttribute('data-ssid'))})";
+  html += ".then(function(){location.reload();})";
+  html += ".catch(function(){b.disabled=false;});";
   html += "});";
   html += "});";
   html += "})();</script>";
@@ -963,10 +975,8 @@ static void handleWifiScanConnectSaved() {
 }
 
 // POST /wifi-forget -- removes one entry from the "Saved networks" list.
-// Plain form POST + redirect (like /reconfigure's no-change branch and the
-// /logs/clear button) rather than fetch()+JS, since this is a rare,
-// low-frequency action that doesn't need live progress feedback the way
-// connecting does.
+// Called by the Forget buttons via fetch(); answers with a redirect to /
+// either way, and the page reloads itself.
 static void handleWifiForget() {
   forgetWifiNetwork(web.arg("ssid"));
   web.sendHeader("Location", "/", true);
