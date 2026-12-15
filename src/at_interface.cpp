@@ -57,6 +57,7 @@ static const Setting kSettings[] = {
     {"ql.printhead", Kind::Int, &cfg.qlPrintheadPx, 720, 1296, false, A_SERVER, "Brother QL head width in px: 720 or 1296"},
     {"ql.invalidate", Kind::Int, &cfg.qlInvalidateBytes, 1, 2000, false, A_SERVER, "Brother QL invalidate bytes (200, 400 on QL-8xx)"},
     {"ql.autocut", Kind::Bool, &cfg.qlAutoCut, 0, 1, false, A_SERVER, "Brother QL auto cut (enable|disable)"},
+    {"ql.legacy", Kind::Bool, &cfg.qlLegacyRaster, 0, 1, false, A_SERVER, "Brother QL-500/550-class printer: reduced raster command set (enable|disable)"},
     {"ql.feed", Kind::Int, &cfg.qlFeedMarginDots, 0, 1000, false, A_SERVER, "Brother QL feed margin in dots"},
     {"ql.rightmargin", Kind::Int, &cfg.qlRightMarginDots, 0, 1296, false, A_SERVER, "Brother QL right margin in dots (0 = auto-center)"},
     {"ql.keepalive", Kind::Int, &cfg.qlKeepAliveSec, 0, 3600, false, A_SERVER, "Brother QL keep-alive interval in seconds while idle (0 = off)"},

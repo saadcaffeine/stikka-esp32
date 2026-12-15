@@ -218,6 +218,7 @@ static void fillPrinter(JsonObject printer) {
   cap["qlPrintheadPx"] = cfg.qlPrintheadPx;
   cap["qlInvalidateBytes"] = cfg.qlInvalidateBytes;
   cap["qlAutoCut"] = cfg.qlAutoCut;
+  cap["qlLegacyRaster"] = cfg.qlLegacyRaster;
   cap["qlFeedMarginDots"] = cfg.qlFeedMarginDots;
   cap["qlRightMarginDots"] = cfg.qlRightMarginDots;
   cap["seikoMaxDots"] = cfg.seikoMaxDots;

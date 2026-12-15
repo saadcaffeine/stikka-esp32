@@ -442,6 +442,9 @@ static String renderConfigPage() {
     html += "<label><input type='checkbox' name='qlAutoCut' ";
     if (cfg.qlAutoCut) html += "checked";
     html += "> Auto-cut after each label</label>";
+    html += "<label><input type='checkbox' name='qlLegacyRaster' ";
+    if (cfg.qlLegacyRaster) html += "checked";
+    html += "> QL-500/550-class printer (no raster-mode, expanded-mode or cutter commands)</label>";
     html += "<label>Feed margin (dots)<input name='qlFeedMarginDots' value='" + String(cfg.qlFeedMarginDots) + "'></label>";
     html += "<label>Right margin (dots, 0 = auto-center)<input name='qlRightMarginDots' value='" + String(cfg.qlRightMarginDots) + "'></label>";
     html += "<label>Keep-alive every (seconds, 0 = off)<input name='qlKeepAliveSec' inputmode='numeric' value='" + String(cfg.qlKeepAliveSec) + "'></label>";
@@ -820,6 +823,7 @@ static void handleSave() {
     cfg.qlInvalidateBytes = web.arg("qlInvalidateBytes").toInt();
     if (cfg.qlInvalidateBytes <= 0) cfg.qlInvalidateBytes = 200;
     cfg.qlAutoCut = web.hasArg("qlAutoCut");
+    cfg.qlLegacyRaster = web.hasArg("qlLegacyRaster");
     cfg.qlFeedMarginDots = web.arg("qlFeedMarginDots").toInt();
     if (cfg.qlFeedMarginDots < 0) cfg.qlFeedMarginDots = 35;
     cfg.qlRightMarginDots = web.arg("qlRightMarginDots").toInt();

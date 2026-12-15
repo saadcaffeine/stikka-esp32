@@ -127,6 +127,10 @@ struct AppConfig {
   int qlPrintheadPx = 720;      // 720 = standard family, 1296 = wide family (QL-1050/1060N/11xx)
   int qlInvalidateBytes = 200;  // 200 = most models, 400 = QL-800/810W/820NWB
   bool qlAutoCut = true;
+  // QL-500/550-class printer: the frontend leaves out ESC i a, ESC i K and the
+  // cutter commands, which these models don't implement. Reported to the
+  // server as the qlLegacyRaster capability.
+  bool qlLegacyRaster = false;
   int qlFeedMarginDots = 35;
   int qlRightMarginDots = 0;    // 0 = auto-center; >0 = distance from the head's right edge
   // Seconds between keep-alive commands while the printer is idle (0 = off).

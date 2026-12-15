@@ -101,6 +101,7 @@ void loadConfig() {
   cfg.qlPrintheadPx = prefs.getInt("qlHeadPx", 720);
   cfg.qlInvalidateBytes = prefs.getInt("qlInval", 200);
   cfg.qlAutoCut = prefs.getBool("qlCut", true);
+  cfg.qlLegacyRaster = prefs.getBool("qlLegacy", false);
   cfg.qlFeedMarginDots = prefs.getInt("qlFeed", 35);
   cfg.qlRightMarginDots = prefs.getInt("qlRMarg", 0);
   cfg.qlKeepAliveSec = prefs.getInt("qlKeepAlive", 120);
@@ -152,6 +153,7 @@ void saveConfig() {
   prefs.putInt("qlHeadPx", cfg.qlPrintheadPx);
   prefs.putInt("qlInval", cfg.qlInvalidateBytes);
   prefs.putBool("qlCut", cfg.qlAutoCut);
+  prefs.putBool("qlLegacy", cfg.qlLegacyRaster);
   prefs.putInt("qlFeed", cfg.qlFeedMarginDots);
   prefs.putInt("qlRMarg", cfg.qlRightMarginDots);
   prefs.putInt("qlKeepAlive", cfg.qlKeepAliveSec);
