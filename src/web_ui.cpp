@@ -444,6 +444,7 @@ static String renderConfigPage() {
     html += "> Auto-cut after each label</label>";
     html += "<label>Feed margin (dots)<input name='qlFeedMarginDots' value='" + String(cfg.qlFeedMarginDots) + "'></label>";
     html += "<label>Right margin (dots, 0 = auto-center)<input name='qlRightMarginDots' value='" + String(cfg.qlRightMarginDots) + "'></label>";
+    html += "<label>Keep-alive every (seconds, 0 = off)<input name='qlKeepAliveSec' inputmode='numeric' value='" + String(cfg.qlKeepAliveSec) + "'></label>";
     html += "<small>This firmware doesn't implement Brother's exact per-media offset table, dithering, red/black two-color, 600dpi mode, or reading the printer's status response back -- image jobs are resized to Label width/length above at native 300dpi, thresholded to black/white, and centered (or offset per Right margin). See stikka-esp32/README.md.</small>";
     html += "</div>";
   }
@@ -823,6 +824,7 @@ static void handleSave() {
     if (cfg.qlFeedMarginDots < 0) cfg.qlFeedMarginDots = 35;
     cfg.qlRightMarginDots = web.arg("qlRightMarginDots").toInt();
     if (cfg.qlRightMarginDots < 0) cfg.qlRightMarginDots = 0;
+    if (web.hasArg("qlKeepAliveSec")) cfg.qlKeepAliveSec = constrain((int)web.arg("qlKeepAliveSec").toInt(), 0, 3600);
   }
 
   if (cfg.printerProtocol == "seiko") {

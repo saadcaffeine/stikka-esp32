@@ -103,6 +103,7 @@ void loadConfig() {
   cfg.qlAutoCut = prefs.getBool("qlCut", true);
   cfg.qlFeedMarginDots = prefs.getInt("qlFeed", 35);
   cfg.qlRightMarginDots = prefs.getInt("qlRMarg", 0);
+  cfg.qlKeepAliveSec = prefs.getInt("qlKeepAlive", 120);
   cfg.seikoMaxDots = prefs.getInt("seikoDots", 576);
   cfg.seikoDensity = prefs.getInt("seikoDens", 0x00);
   cfg.seikoSpeed = prefs.getInt("seikoSpd", 0x02);
@@ -153,6 +154,7 @@ void saveConfig() {
   prefs.putBool("qlCut", cfg.qlAutoCut);
   prefs.putInt("qlFeed", cfg.qlFeedMarginDots);
   prefs.putInt("qlRMarg", cfg.qlRightMarginDots);
+  prefs.putInt("qlKeepAlive", cfg.qlKeepAliveSec);
   prefs.putInt("seikoDots", cfg.seikoMaxDots);
   prefs.putInt("seikoDens", cfg.seikoDensity);
   prefs.putInt("seikoSpd", cfg.seikoSpeed);
@@ -244,6 +246,8 @@ void printRuntimeSettings(const char* reason) {
     dbgPrint(cfg.qlFeedMarginDots);
     dbgPrint(" / ");
     dbgPrintln(cfg.qlRightMarginDots);
+    dbgPrint("QL keep-alive: ");
+    dbgPrintln(cfg.qlKeepAliveSec > 0 ? String(cfg.qlKeepAliveSec) + " s" : String("off"));
   }
   if (cfg.printerProtocol == "seiko") {
     dbgPrint("Seiko max dots / density / speed: ");

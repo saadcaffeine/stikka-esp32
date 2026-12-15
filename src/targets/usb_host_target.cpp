@@ -3,6 +3,8 @@
 #include <usb/usb_host.h>
 
 #include <cstring>
+#include <memory>
+#include <new>
 
 #include "../bridge.h"
 #include "../config.h"
@@ -61,6 +63,14 @@ static int qlProbeAttemptsLeft = 0;
 static const int QL_PROBE_ATTEMPTS = 3;
 static const unsigned long QL_PROBE_DELAY_MS = 1000;
 static const unsigned long QL_PROBE_RETRY_MS = 2000;
+
+// Keep-alive (Brother QL only): some models (the QL-500 among them) power
+// themselves off after a few minutes with no USB traffic. While idle, every
+// cfg.qlKeepAliveSec this sends the invalidate (zero bytes) + ESC @ preamble
+// that every QL job starts with: it clears the input buffer and prints or
+// feeds nothing. Any send or status read counts as activity.
+static unsigned long lastUsbActivityMs = 0;
+static void runQlKeepAlive();
 
 struct UsbBusyGuard {
   bool prev;
@@ -353,6 +363,23 @@ static void runQlProbe();
 void usbHostTargetLoop() {
   pumpUsbEvents();
   if (qlProbePending && !usbBusy && (long)(millis() - qlProbeAtMs) >= 0) runQlProbe();
+  if (cfg.qlKeepAliveSec > 0 && cfg.printerProtocol == "ql" && printerClaimed && printerOut != nullptr &&
+      !usbBusy && !qlProbePending && !transferInFlight &&
+      millis() - lastUsbActivityMs >= (unsigned long)cfg.qlKeepAliveSec * 1000UL)
+    runQlKeepAlive();
+}
+
+static void runQlKeepAlive() {
+  const size_t zeros = cfg.qlInvalidateBytes > 0 ? (size_t)cfg.qlInvalidateBytes : 200;
+  std::unique_ptr<uint8_t[]> buf(new (std::nothrow) uint8_t[zeros + 2]);
+  lastUsbActivityMs = millis();  // also when it fails, so it isn't retried every loop
+  if (!buf) return;
+  memset(buf.get(), 0, zeros);
+  buf[zeros] = 0x1B;  // ESC @ -- initialise
+  buf[zeros + 1] = 0x40;
+  String err;
+  if (usbHostTargetSend(buf.get(), zeros + 2, err)) dbgPrintln("[target] ql: keep-alive sent", LogLevel::LOG_DEBUG);
+  else dbgPrintln("[target] ql: keep-alive not sent: " + err, LogLevel::LOG_WARN);
 }
 
 // Blocks (pumping USB events) until the in-flight transfer's completion
@@ -472,6 +499,9 @@ static bool attemptUsbReconnect() {
 // target's TCP socket.
 bool usbHostTargetSend(const uint8_t* data, size_t len, String& err) {
   UsbBusyGuard busy;
+  struct ActivityStamp {
+    ~ActivityStamp() { lastUsbActivityMs = millis(); }
+  } activity;
   if (len == 0) {
     err = "empty payload";
     return false;
@@ -640,6 +670,7 @@ static bool readQlStatus(uint8_t status[32], String& err) {
 
 static void runQlProbe() {
   UsbBusyGuard busy;
+  lastUsbActivityMs = millis();
   qlProbePending = false;
   if (!printerClaimed || printerIn == nullptr || cfg.printerProtocol != "ql") return;
 
